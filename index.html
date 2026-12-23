@@ -1,0 +1,1359 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MMFF 2026 Interactive Playlist &amp; Games Hub (Dec 25, 2026)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ocean-green: #00f5a0;
+      --ocean-cyan: #00d9f5;
+      --neon-purple: #a855f7;
+      --neon-pink: #ec4899;
+      --neon-gold: #facc15;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #05070d;
+      color: #f1f5f9;
+      overflow-x: hidden;
+      padding-bottom: 112px;
+    }
+
+    /* Animated subtle rainbow + ocean-green aura */
+    .bg-aurora {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(0, 245, 160, 0.14), transparent 38%),
+        radial-gradient(circle at 85% 18%, rgba(0, 217, 245, 0.14), transparent 40%),
+        radial-gradient(circle at 50% 85%, rgba(168, 85, 247, 0.12), transparent 42%),
+        linear-gradient(135deg, #04060b 0%, #070d19 50%, #050911 100%);
+    }
+
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    /* Glassmorphism cards with 2-5s ease glow transitions */
+    .glass-card {
+      background: rgba(13, 20, 36, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(0, 245, 160, 0.22);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      transition: transform 0.35s ease, border-color 2.2s ease, box-shadow 2.5s ease;
+    }
+    .glass-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(0, 217, 245, 0.65);
+      box-shadow: 0 16px 40px rgba(0, 245, 160, 0.16), 0 0 26px rgba(0, 217, 245, 0.15);
+    }
+
+    /* Dr. Doom Theme Accent */
+    .doom-card {
+      background: rgba(10, 26, 18, 0.8);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55), 0 0 24px rgba(16, 185, 129, 0.18);
+      transition: border-color 2.5s ease, box-shadow 3s ease;
+    }
+    .doom-card:hover {
+      border-color: rgba(74, 222, 128, 0.85);
+      box-shadow: 0 14px 42px rgba(16, 185, 129, 0.3);
+    }
+
+    /* Rainbow Neon Text */
+    .rainbow-text {
+      background: linear-gradient(90deg, #00f5a0, #00d9f5, #a855f7, #ec4899, #facc15, #00f5a0);
+      background-size: 260% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: rainbowShift 5s linear infinite;
+    }
+    @keyframes rainbowShift {
+      0% { background-position: 0% center; }
+      100% { background-position: 260% center; }
+    }
+
+    /* Glowing Button */
+    .btn-neon {
+      background: linear-gradient(135deg, #00f5a0, #00d9f5);
+      color: #031317;
+      font-weight: 800;
+      transition: all 0.25s ease, box-shadow 2s ease;
+    }
+    .btn-neon:hover {
+      box-shadow: 0 0 22px rgba(0, 245, 160, 0.55);
+      transform: translateY(-1px);
+    }
+
+    /* Visualizer Bars */
+    .viz-bar {
+      width: 4px;
+      height: 18px;
+      border-radius: 9999px;
+      background: linear-gradient(to top, #00f5a0, #00d9f5, #a855f7);
+      animation: vizBounce 0.9s ease-in-out infinite alternate;
+    }
+    .viz-paused .viz-bar {
+      animation: none !important;
+      height: 4px !important;
+      opacity: 0.45;
+    }
+    @keyframes vizBounce {
+      0% { height: 4px; }
+      100% { height: 22px; }
+    }
+
+    /* Toast Message */
+    #toast-container {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-400/30 selection:text-emerald-100">
+
+  <!-- Background Aurora & Sparkler/Fireworks Canvas -->
+  <div class="bg-aurora"></div>
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- Toast Notifications (Never uses alert) -->
+  <div id="toast-container"></div>
+
+  <!-- Header & Dual Mode Switcher -->
+  <header class="sticky top-0 z-30 border-b border-emerald-500/20 bg-[#050812]/85 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-400 via-cyan-400 to-purple-500 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+            <span class="text-xl" aria-hidden="true">🎬</span>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-black tracking-tight rainbow-text">MMFF 2026 Interactive Hub</h1>
+            <p class="text-[11px] sm:text-xs text-slate-400">December 25, 2026 Showcase • 8 Movies • Voice, SFX &amp; Synth Music • Dual Mode</p>
+          </div>
+        </div>
+
+        <!-- PROMINENT DUAL WEBSITE SWITCHER -->
+        <div class="flex flex-wrap items-center gap-2 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-700/70">
+          <button id="mode-with-doom" onclick="switchWebsiteMode('with-doom')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-1.5">
+            <span>🛡️</span>
+            <span>1st Site: WITH Dr. Doom</span>
+          </button>
+          <button id="mode-without-doom" onclick="switchWebsiteMode('without-doom')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-1.5">
+            <span>✨</span>
+            <span>2nd Site: Pure MMFF (No Doom)</span>
+          </button>
+        </div>
+
+        <!-- Quick Fireworks & Stop Voice -->
+        <div class="flex items-center gap-2">
+          <button onclick="launchFireworks(6)" class="btn-neon px-3.5 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5">
+            <span>🎆</span> Fireworks!
+          </button>
+          <button onclick="stopSpeech()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 transition">
+            🔇 Stop Voice
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-8">
+
+    <!-- Hero Banner & Voice Controls -->
+    <section class="glass-card rounded-3xl p-5 sm:p-7 relative overflow-hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div class="lg:col-span-7 space-y-3">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
+            <span>🎄 Paskong Pinoy Cinema</span>
+            <span>•</span>
+            <span id="mode-badge-text">1st Website: WITH Dr. Doom Games</span>
+          </div>
+          <h2 class="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight">
+            8 MMFF 2026 Movies with <span class="rainbow-text">Moral Lessons, Voices &amp; Synth Playlists</span>
+          </h2>
+          <p class="text-sm text-slate-300 leading-relaxed max-w-2xl">
+            Igalaw ang cursor para sa <strong class="text-emerald-300">lusis sparkler trail</strong>! Pumili sa 8 official-style MMFF 2026 showcase entries, pakinggan ang voice narrator para sa <em>Summary at Moral Lesson</em>, mag-play ng offline synth music, at maglaro sa <strong class="text-cyan-300" id="hero-game-hint">Dr. Doom Boss Battle &amp; Quiz</strong>.
+          </p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <a href="#movies-section" class="btn-neon px-4 py-2.5 rounded-xl text-xs sm:text-sm">🎶 Explore 8 Movies</a>
+            <a href="#games-section" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800/90 text-cyan-300 border border-cyan-400/30 hover:bg-slate-700/80 transition">🎮 Jump to Games Zone</a>
+            <button onclick="filterFavoritesToggle()" id="fav-filter-btn" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800/90 text-amber-300 border border-amber-400/30 hover:bg-slate-700/80 transition">⭐ Show Favorites (<span id="fav-count">0</span>)</button>
+          </div>
+        </div>
+
+        <!-- Voice Narrator Control Box -->
+        <div class="lg:col-span-5 bg-slate-900/80 rounded-2xl p-4 border border-slate-700/70 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-emerald-300 flex items-center gap-2">🗣️ Web Speech Voice Narrator</h3>
+            <span id="speech-status" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">Ready</span>
+          </div>
+          <div class="space-y-2">
+            <label class="block text-[11px] text-slate-400 font-semibold">Voice Selection (Taglish / English / Local)</label>
+            <select id="voice-select" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-400"></select>
+          </div>
+          <div class="flex items-center gap-3">
+            <label class="text-[11px] text-slate-400 font-semibold whitespace-nowrap">Speed: <span id="rate-val" class="text-cyan-300">1.0x</span></label>
+            <input id="voice-rate" type="range" min="0.7" max="1.4" step="0.05" value="1.0" oninput="document.getElementById('rate-val').textContent = parseFloat(this.value).toFixed(2)+'x'" class="w-full accent-emerald-400">
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="speakIntro()" class="flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 hover:bg-emerald-500/30 transition">▶ Welcome Voice</button>
+            <button onclick="playSfx('fanfare')" class="flex-1 py-2 rounded-xl text-xs font-bold bg-purple-500/20 text-purple-300 border border-purple-400/30 hover:bg-purple-500/30 transition">🎺 Fanfare SFX</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8 MMFF 2026 Movies Interactive Playlist Dashboard -->
+    <section id="movies-section" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h2 class="text-2xl font-black text-white">🎥 8 MMFF 2026 Showcase Movies</h2>
+          <p class="text-xs sm:text-sm text-slate-400">December 25, 2026 Lineup • Interactive Showcase • Editable &amp; Offline-Ready Audio</p>
+        </div>
+        <div class="text-xs text-slate-400 bg-slate-900/70 px-3 py-1.5 rounded-xl border border-slate-700/60">
+          Playlist History Played: <span id="history-count" class="text-emerald-300 font-bold">0</span> tracks
+        </div>
+      </div>
+
+      <!-- Movie Cards Grid -->
+      <div id="movies-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+    </section>
+
+    <!-- GAMES ZONE (Switches Completely Based on Mode) -->
+    <section id="games-section" class="space-y-5">
+      <!-- 1st Website Mode: WITH DR. DOOM -->
+      <div id="games-with-doom" class="space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span class="text-[11px] uppercase tracking-widest font-extrabold text-emerald-400">1st Website Exclusive Mode</span>
+            <h2 class="text-2xl sm:text-3xl font-black text-emerald-300">🛡️ Dr. Doom Interactive Games Zone</h2>
+            <p class="text-xs sm:text-sm text-slate-400">Protect the 8 MMFF 2026 Cinema Screenings from Dr. Doom's Latverian Drones &amp; Moral Lesson Challenge!</p>
+          </div>
+          <div class="flex gap-2">
+            <div class="px-3 py-1.5 rounded-xl bg-emerald-950/70 border border-emerald-500/40 text-xs">
+              Boss High Score: <span id="doom-high-score" class="font-black text-emerald-300">0</span>
+            </div>
+            <div class="px-3 py-1.5 rounded-xl bg-emerald-950/70 border border-emerald-500/40 text-xs">
+              Quiz Best: <span id="doom-quiz-best" class="font-black text-cyan-300">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Game A: Dr. Doom Boss Battle -->
+          <div class="doom-card rounded-3xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-black text-white">Game A: Dr. Doom vs. MMFF Boss Battle</h3>
+                <p class="text-xs text-emerald-200/80">I-click ang Latverian Drones O i-type ang MMFF word bago maubos ang oras!</p>
+              </div>
+              <span class="text-3xl">🤖</span>
+            </div>
+
+            <!-- HP Bars -->
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <div class="flex justify-between mb-1"><span class="font-bold text-emerald-300">Dr. Doom HP</span><span id="doom-hp-text">100%</span></div>
+                <div class="h-3 rounded-full bg-slate-900 overflow-hidden border border-emerald-500/40">
+                  <div id="doom-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-300" style="width: 100%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1"><span class="font-bold text-cyan-300">Cinema Shield</span><span id="player-hp-text">100%</span></div>
+                <div class="h-3 rounded-full bg-slate-900 overflow-hidden border border-cyan-500/40">
+                  <div id="player-hp-bar" class="h-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-300" style="width: 100%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Arena -->
+            <div id="doom-arena" class="relative h-56 rounded-2xl bg-[#04110b] border border-emerald-500/40 overflow-hidden flex items-center justify-center">
+              <div id="doom-arena-overlay" class="text-center space-y-2 p-4">
+                <p class="text-sm font-bold text-emerald-300">Ready to defend MMFF 2026?</p>
+                <p class="text-xs text-slate-400">Score: <span id="doom-score" class="text-white font-bold">0</span> • Time: <span id="doom-timer" class="text-amber-300 font-bold">30</span>s</p>
+                <button onclick="startDoomBattle()" class="btn-neon px-5 py-2.5 rounded-xl text-sm">⚔️ Start Boss Battle</button>
+              </div>
+            </div>
+
+            <!-- Typing Defense Input -->
+            <div class="flex gap-2 items-center">
+              <input id="doom-type-input" type="text" placeholder="Type active word here (e.g. PAROL, BAYANIHAN)..." disabled class="flex-1 bg-slate-950 border border-emerald-500/40 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-300 disabled:opacity-50" oninput="checkDoomTyping()" />
+              <div class="px-3 py-2 rounded-xl bg-slate-900 border border-emerald-500/30 text-xs whitespace-nowrap">
+                Word: <span id="doom-target-word" class="font-black text-amber-300">---</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Game B: Dr. Doom's Moral Lesson Quiz -->
+          <div class="doom-card rounded-3xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-black text-white">Game B: Dr. Doom's Moral Lesson Quiz</h3>
+                <p class="text-xs text-emerald-200/80">Rapid-fire matching! Piliin ang tamang MMFF 2026 movie sa bawat moral lesson.</p>
+              </div>
+              <span class="text-3xl">🧠</span>
+            </div>
+
+            <div id="doom-quiz-box" class="bg-slate-950/75 rounded-2xl p-4 border border-emerald-500/30 min-h-[245px] flex flex-col justify-between space-y-3">
+              <div class="flex justify-between text-xs text-slate-400">
+                <span id="doom-quiz-progress">Question 0 / 8</span>
+                <span>Score: <span id="doom-quiz-score" class="text-emerald-300 font-bold">0</span></span>
+              </div>
+              <p id="doom-quiz-question" class="text-sm sm:text-base font-bold text-white leading-relaxed">
+                Click "Start Doom Quiz" para subukan ang iyong kaalaman sa mga moral lessons ng 8 MMFF 2026 movies!
+              </p>
+              <div id="doom-quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+              <button id="doom-quiz-start-btn" onclick="startDoomQuiz()" class="btn-neon w-full py-2.5 rounded-xl text-sm">⚡ Start Doom Quiz</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2nd Website Mode: WITHOUT DR. DOOM (Pure Classic MMFF) -->
+      <div id="games-without-doom" class="hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span class="text-[11px] uppercase tracking-widest font-extrabold text-cyan-400">2nd Website Exclusive Mode (Pure MMFF)</span>
+            <h2 class="text-2xl sm:text-3xl font-black rainbow-text">✨ Classic MMFF Interactive Games Zone</h2>
+            <p class="text-xs sm:text-sm text-slate-400">100% pure Paskong Pinoy cinema fun! Walang kontrabida, puro moral lessons, music cues at fireworks.</p>
+          </div>
+          <div class="flex gap-2">
+            <div class="px-3 py-1.5 rounded-xl bg-slate-900 border border-cyan-500/40 text-xs">
+              Match Best: <span id="match-best-moves" class="font-black text-emerald-300">--</span>
+            </div>
+            <div class="px-3 py-1.5 rounded-xl bg-slate-900 border border-purple-500/40 text-xs">
+              Trivia Best: <span id="classic-trivia-best" class="font-black text-cyan-300">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Game A: MMFF Moral Lesson Match -->
+          <div class="glass-card rounded-3xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-black text-white">Game A: MMFF Moral Lesson Match</h3>
+                <p class="text-xs text-slate-300">Piliin ang 1 Movie Card at ang katumbas nitong Moral Lesson card!</p>
+              </div>
+              <button onclick="initMoralMatch()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 hover:bg-cyan-500/30">🔄 Reset</button>
+            </div>
+            <div class="flex justify-between text-xs text-slate-400">
+              <span>Matches: <span id="match-count" class="text-emerald-300 font-bold">0</span> / 6</span>
+              <span>Moves: <span id="match-moves" class="text-amber-300 font-bold">0</span></span>
+            </div>
+            <div id="match-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+          </div>
+
+          <!-- Game B: Cinema Sound & Title Trivia -->
+          <div class="glass-card rounded-3xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-black text-white">Game B: Cinema Sound &amp; Title Trivia</h3>
+                <p class="text-xs text-slate-300">Pakinggan ang synth music cue at basahin ang clue para hulaan ang movie!</p>
+              </div>
+              <span class="text-3xl">🎵</span>
+            </div>
+
+            <div class="bg-slate-950/75 rounded-2xl p-4 border border-cyan-500/30 min-h-[265px] flex flex-col justify-between space-y-3">
+              <div class="flex justify-between text-xs text-slate-400">
+                <span id="classic-trivia-progress">Round 0 / 8</span>
+                <span>Score: <span id="classic-trivia-score" class="text-cyan-300 font-bold">0</span></span>
+              </div>
+              <div class="space-y-2">
+                <p id="classic-trivia-clue" class="text-sm sm:text-base font-bold text-white leading-relaxed">
+                  Click "Start Sound Trivia" at hulaan ang MMFF 2026 movie gamit ang synth music cue!
+                </p>
+                <button id="classic-play-cue-btn" onclick="playCurrentTriviaCue()" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-500/25 text-purple-200 border border-purple-400/40 hover:bg-purple-500/35">🔊 Replay Music Cue</button>
+              </div>
+              <div id="classic-trivia-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+              <button id="classic-trivia-start-btn" onclick="startClassicTrivia()" class="btn-neon w-full py-2.5 rounded-xl text-sm">🎶 Start Sound Trivia</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Sticky Bottom Interactive Audio Player & SFX Quick-Pad -->
+  <footer class="fixed bottom-0 inset-x-0 z-30 bg-[#060a14]/92 backdrop-blur-xl border-t border-emerald-500/30 shadow-[0_-10px_30px_rgba(0,0,0,0.65)]">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col md:flex-row items-center justify-between gap-2.5">
+      <!-- Track Info + Visualizer -->
+      <div class="flex items-center gap-3 w-full md:w-auto min-w-0">
+        <div id="visualizer" class="viz-paused flex items-end gap-1 h-6 shrink-0">
+          <div class="viz-bar" style="animation-delay:0s"></div>
+          <div class="viz-bar" style="animation-delay:0.2s"></div>
+          <div class="viz-bar" style="animation-delay:0.4s"></div>
+          <div class="viz-bar" style="animation-delay:0.15s"></div>
+          <div class="viz-bar" style="animation-delay:0.35s"></div>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div id="player-track-title" class="text-xs sm:text-sm font-extrabold text-white truncate">Select a movie track to play</div>
+          <div id="player-movie-title" class="text-[11px] text-emerald-300 truncate">MMFF 2026 Offline Synth Player</div>
+        </div>
+      </div>
+
+      <!-- Playback Controls -->
+      <div class="flex items-center gap-2">
+        <button onclick="prevTrack()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold" title="Previous">⏮</button>
+        <button id="player-play-btn" onclick="togglePlay()" class="btn-neon px-4 py-2 rounded-xl text-xs font-black">▶ Play</button>
+        <button onclick="nextTrack()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold" title="Next">⏭</button>
+        <div class="hidden sm:flex items-center gap-1.5 ml-2">
+          <span class="text-xs">🔊</span>
+          <input id="volume-slider" type="range" min="0" max="0.8" step="0.02" value="0.25" oninput="setMusicVolume(this.value)" class="w-20 accent-emerald-400">
+        </div>
+      </div>
+
+      <!-- SFX Quick-Pad -->
+      <div class="hidden lg:flex items-center gap-1.5">
+        <span class="text-[10px] text-slate-400 font-bold uppercase mr-1">SFX:</span>
+        <button onclick="playSfx('chime')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300">🔔 Chime</button>
+        <button onclick="playSfx('drum')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-amber-300">🥁 Drum</button>
+        <button onclick="playSfx('applause')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-emerald-300">👏 Applause</button>
+        <button id="doom-sfx-pad-btn" onclick="playSfx('laser')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-rose-300">⚡ Laser</button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. DATA: 8 MMFF 2026 INTERACTIVE SHOWCASE MOVIES
+    // =========================================================================
+    const MOVIES = [
+      {
+        id: 1,
+        title: "Pasko sa Tondo: Ang Huling Parol",
+        genre: "Family Drama / Comedy",
+        keyword: "PAROL",
+        gradient: "from-amber-500/35 via-rose-500/25 to-emerald-500/30",
+        badgeColor: "text-amber-300 bg-amber-500/15 border-amber-400/30",
+        emoji: "🏮",
+        sfxType: "chime",
+        bpm: 108,
+        notes: [261.63, 329.63, 392.00, 523.25],
+        summary: "Sa gitna ng maingay pero masayang barangay sa Tondo, pinagsasama-sama ng isang matandang gumagawa ng parol ang kanyang pamilyang hiwa-hiwalay para sa huling Christmas Eve parade ng kanilang lola.",
+        moral: "Hindi nasusukat sa mamahaling regalo ang tunay na Pasko; nasa pagpapatawad, pagkakaisa, at oras para sa pamilya.",
+        tracks: ["Tondo Morning Bells", "Parol Lights Waltz", "Noche Buena Laughter"]
+      },
+      {
+        id: 2,
+        title: "Lakan at ang Alamat ng Buwan",
+        genre: "Fantasy Adventure",
+        keyword: "BUWAN",
+        gradient: "from-indigo-500/35 via-cyan-500/25 to-purple-500/30",
+        badgeColor: "text-cyan-300 bg-cyan-500/15 border-cyan-400/30",
+        emoji: "🌙",
+        sfxType: "fanfare",
+        bpm: 118,
+        notes: [293.66, 349.23, 440.00, 587.33],
+        summary: "Isang batang mangangalakal ang nakatuklas ng mahiwagang espada ng buwan upang iligtas ang sinaunang kaharian ng mga diwata mula sa walang katapusang dilim.",
+        moral: "Ang tunay na tapang ay nagsisimula sa kababaang-loob at pagmamahal sa kalikasan at kapwa.",
+        tracks: ["Flight of the Bakunawa", "Silver Moon Sanctuary", "Dawn of the Lakan"]
+      },
+      {
+        id: 3,
+        title: "Alaala ng Intramuros",
+        genre: "Historical Drama",
+        keyword: "ALAMAT",
+        gradient: "from-orange-500/30 via-amber-700/25 to-slate-600/35",
+        badgeColor: "text-orange-300 bg-orange-500/15 border-orange-400/30",
+        emoji: "🏰",
+        sfxType: "drum",
+        bpm: 88,
+        notes: [220.00, 261.63, 329.63, 392.00],
+        summary: "Sa pamamagitan ng isang lumang talaarawan na natagpuan sa pader ng Intramuros, natutuklasan ng dalawang estudyante ang sakripisyo ng mga bayani noong nakaraan.",
+        moral: "Ang pag-alala at paggalang sa kasaysayan ay susi upang hindi na maulit ang pagkakamali at mas pahalagahan ang kalayaan.",
+        tracks: ["Echoes on Cobblestones", "Letters from 1898", "Timeless Walls"]
+      },
+      {
+        id: 4,
+        title: "Silakbo sa Hatinggabi",
+        genre: "Horror / Thriller",
+        keyword: "GABI",
+        gradient: "from-rose-700/35 via-purple-900/40 to-slate-900/50",
+        badgeColor: "text-rose-300 bg-rose-500/15 border-rose-400/30",
+        emoji: "👻",
+        sfxType: "boom",
+        bpm: 96,
+        notes: [164.81, 174.61, 207.65, 246.94],
+        summary: "Apat na magkakaibigang vlogger ang na-trap sa isang lumang sinehan sa hatinggabi ng Disyembre 24 at kailangang lutasin ang misteryo ng nawawalang film reel.",
+        moral: "Huwag gamitin ang takot o pagkakamali ng iba para lamang sa kasikatan; mas mahalaga ang katotohanan at malasakit.",
+        tracks: ["Flickering Projector", "Midnight Corridor", "Last Reel Escape"]
+      },
+      {
+        id: 5,
+        title: "Kilig Express: LRT to Forever",
+        genre: "Rom-Com",
+        keyword: "KILIG",
+        gradient: "from-pink-500/35 via-fuchsia-500/25 to-amber-400/25",
+        badgeColor: "text-pink-300 bg-pink-500/15 border-pink-400/30",
+        emoji: "🚊",
+        sfxType: "chime",
+        bpm: 124,
+        notes: [329.63, 415.30, 493.88, 659.25],
+        summary: "Araw-araw nagkakasabay sa huling biyahe ng LRT ang isang architect at isang barista na parehong pagod sa buhay, hanggang sa magkapalitan sila ng Christmas wishlist notebook.",
+        moral: "Ang tamang tao ay darating sa tamang panahon—huwag matakot magmahal muli pagkatapos ng mga pagsubok.",
+        tracks: ["Rush Hour Smile", "Station of Hearts", "Christmas Line Finale"]
+      },
+      {
+        id: 6,
+        title: "Bayanihan Squad",
+        genre: "Action / Superhero",
+        keyword: "BAYANIHAN",
+        gradient: "from-emerald-500/35 via-cyan-500/25 to-blue-600/30",
+        badgeColor: "text-emerald-300 bg-emerald-500/15 border-emerald-400/30",
+        emoji: "🦸",
+        sfxType: "laser",
+        bpm: 132,
+        notes: [196.00, 293.66, 392.00, 493.88],
+        summary: "Limang ordinaryong manggagawang Pinoy—karpintero, nurse, rider, guro, at mekaniko—ang nagkaisa upang pigilan ang malaking krisis sa Metro Manila.",
+        moral: "Hindi kailangan ng super powers para maging bayani; ang bayanihan at pagtulong sa kapwa ang pinakamalakas na kapangyarihan.",
+        tracks: ["Metro Defenders", "Steel and Heart", "Bayanihan Rise"]
+      },
+      {
+        id: 7,
+        title: "Himig ng Bagong Umaga",
+        genre: "Musical",
+        keyword: "HIMIG",
+        gradient: "from-violet-500/35 via-pink-500/25 to-cyan-400/25",
+        badgeColor: "text-violet-300 bg-violet-500/15 border-violet-400/30",
+        emoji: "🎤",
+        sfxType: "applause",
+        bpm: 116,
+        notes: [261.63, 392.00, 440.00, 523.25],
+        summary: "Isang community choir sa probinsya ang sumali sa national Christmas music contest upang mailigtas ang kanilang lumang paaralan at mabigyan ng pag-asa ang kabataan.",
+        moral: "Kapag iisa ang ating tinig at layunin, kahit ang pinakamalaking pangarap ay kayang abutin.",
+        tracks: ["First Harmony", "Stages of Hope", "Bagong Umaga Chorus"]
+      },
+      {
+        id: 8,
+        title: "Bitwin ng Kalawakan",
+        genre: "Sci-Fi / Animated",
+        keyword: "BITWIN",
+        gradient: "from-sky-500/35 via-purple-500/30 to-emerald-400/25",
+        badgeColor: "text-sky-300 bg-sky-500/15 border-sky-400/30",
+        emoji: "🚀",
+        sfxType: "laser",
+        bpm: 126,
+        notes: [349.23, 440.00, 523.25, 698.46],
+        summary: "Isang mausisang batang astronaut mula sa Pilipinas at ang kanyang AI jeepney-robot ang naglakbay sa kalawakan para ibalik ang nawawalang bituin ng Pasko.",
+        moral: "Walang hanggan ang pag-asa at imahinasyon ng kabataan kapag sinasamahan ng sipag, talino, at malasakit sa mundo.",
+        tracks: ["Jeepney Hyperdrive", "Nebula Parol", "Home Among the Stars"]
+      }
+    ];
+
+    // =========================================================================
+    // 2. STATE & LOCALSTORAGE
+    // =========================================================================
+    let currentMode = 'with-doom';
+    let showOnlyFavorites = false;
+    let favorites = JSON.parse(localStorage.getItem('mmff2026_favs') || '[]');
+    let playlistHistory = JSON.parse(localStorage.getItem('mmff2026_history') || '[]');
+    let doomHighScore = Number(localStorage.getItem('mmff2026_doom_high') || 0);
+    let doomQuizBest = Number(localStorage.getItem('mmff2026_doom_quiz_best') || 0);
+    let classicTriviaBest = Number(localStorage.getItem('mmff2026_classic_trivia_best') || 0);
+    let matchBestMoves = localStorage.getItem('mmff2026_match_best') || '--';
+
+    // Audio / Player State
+    let audioCtx = null;
+    let musicInterval = null;
+    let isPlaying = false;
+    let currentMovieIndex = 0;
+    let currentTrackIndex = 0;
+    let stepIndex = 0;
+    let musicVolume = 0.25;
+
+    // Toast helper (Never uses alert)
+    function showToast(msg, type = 'emerald') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const borderMap = {
+        emerald: 'border-emerald-400/60 text-emerald-200',
+        cyan: 'border-cyan-400/60 text-cyan-200',
+        rose: 'border-rose-400/60 text-rose-200',
+        amber: 'border-amber-400/60 text-amber-200'
+      };
+      el.className = `px-4 py-2.5 rounded-xl bg-slate-900/95 border ${borderMap[type] || borderMap.emerald} text-xs font-bold shadow-xl backdrop-blur-md transition-all duration-300`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateX(20px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    // =========================================================================
+    // 3. WEB AUDIO API: PROCEDURAL SFX & LOOPING SYNTH MUSIC
+    // =========================================================================
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, duration = 0.18, type = 'sine', gainVal = 0.18) {
+      ensureAudioCtx();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playSfx(type) {
+      try {
+        ensureAudioCtx();
+        if (type === 'chime') {
+          playTone(587.33, 0.25, 'sine', 0.16);
+          setTimeout(() => playTone(880, 0.35, 'triangle', 0.14), 100);
+        } else if (type === 'fanfare') {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            setTimeout(() => playTone(f, 0.28, 'sawtooth', 0.08), i * 95);
+          });
+        } else if (type === 'drum') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.frequency.setValueAtTime(140, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(38, audioCtx.currentTime + 0.22);
+          gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.24);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.25);
+        } else if (type === 'laser') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + 0.18);
+          gain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.2);
+        } else if (type === 'boom') {
+          const bufferSize = audioCtx.sampleRate * 0.28;
+          const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = buffer;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 320;
+          const gain = audioCtx.createGain();
+          gain.gain.value = 0.25;
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+          noise.start();
+        } else if (type === 'applause') {
+          for (let i = 0; i < 6; i++) {
+            setTimeout(() => playTone(280 + Math.random() * 420, 0.08, 'triangle', 0.06), i * 55);
+          }
+        }
+      } catch (e) {
+        console.warn('Audio SFX error:', e);
+      }
+    }
+
+    function setMusicVolume(v) {
+      musicVolume = parseFloat(v);
+    }
+
+    function startSynthLoop() {
+      stopSynthLoop();
+      const movie = MOVIES[currentMovieIndex];
+      const stepMs = (60 / movie.bpm) * 500;
+      stepIndex = 0;
+      musicInterval = setInterval(() => {
+        if (!isPlaying) return;
+        const baseNote = movie.notes[(stepIndex + currentTrackIndex) % movie.notes.length];
+        const octaveShift = (stepIndex % 4 === 2) ? 2 : 1;
+        playTone(baseNote * octaveShift * (currentTrackIndex === 2 ? 1.122 : 1), 0.22, currentTrackIndex === 1 ? 'triangle' : 'sine', musicVolume * 0.35);
+        if (stepIndex % 4 === 0) {
+          playTone(baseNote / 2, 0.32, 'triangle', musicVolume * 0.4);
+        }
+        stepIndex++;
+      }, stepMs);
+    }
+
+    function stopSynthLoop() {
+      if (musicInterval) {
+        clearInterval(musicInterval);
+        musicInterval = null;
+      }
+    }
+
+    function playMovieTrack(mIdx, tIdx) {
+      ensureAudioCtx();
+      currentMovieIndex = mIdx;
+      currentTrackIndex = tIdx;
+      isPlaying = true;
+      updatePlayerUI();
+      startSynthLoop();
+
+      const key = `${MOVIES[mIdx].id}-${tIdx}`;
+      if (!playlistHistory.includes(key)) {
+        playlistHistory.push(key);
+        localStorage.setItem('mmff2026_history', JSON.stringify(playlistHistory));
+        document.getElementById('history-count').textContent = playlistHistory.length;
+      }
+      showToast(`🎵 Playing: ${MOVIES[mIdx].tracks[tIdx]}`, 'cyan');
+    }
+
+    function togglePlay() {
+      if (!isPlaying) {
+        isPlaying = true;
+        startSynthLoop();
+      } else {
+        isPlaying = false;
+        stopSynthLoop();
+      }
+      updatePlayerUI();
+    }
+
+    function nextTrack() {
+      currentTrackIndex++;
+      if (currentTrackIndex >= 3) {
+        currentTrackIndex = 0;
+        currentMovieIndex = (currentMovieIndex + 1) % MOVIES.length;
+      }
+      playMovieTrack(currentMovieIndex, currentTrackIndex);
+    }
+
+    function prevTrack() {
+      currentTrackIndex--;
+      if (currentTrackIndex < 0) {
+        currentTrackIndex = 2;
+        currentMovieIndex = (currentMovieIndex - 1 + MOVIES.length) % MOVIES.length;
+      }
+      playMovieTrack(currentMovieIndex, currentTrackIndex);
+    }
+
+    function updatePlayerUI() {
+      const m = MOVIES[currentMovieIndex];
+      document.getElementById('player-track-title').textContent = m.tracks[currentTrackIndex];
+      document.getElementById('player-movie-title').textContent = `${m.emoji} ${m.title} • ${m.genre}`;
+      document.getElementById('player-play-btn').textContent = isPlaying ? '⏸ Pause' : '▶ Play';
+      document.getElementById('visualizer').classList.toggle('viz-paused', !isPlaying);
+    }
+
+    // =========================================================================
+    // 4. WEB SPEECH API VOICE NARRATOR
+    // =========================================================================
+    let voices = [];
+    function populateVoices() {
+      if (!('speechSynthesis' in window)) return;
+      voices = window.speechSynthesis.getVoices();
+      const select = document.getElementById('voice-select');
+      select.innerHTML = '';
+      voices.forEach((v, i) => {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = `${v.name} (${v.lang})`;
+        if (v.lang.includes('fil') || v.lang.includes('en-PH') || (i === 0)) opt.selected = true;
+        select.appendChild(opt);
+      });
+    }
+    if ('speechSynthesis' in window) {
+      populateVoices();
+      window.speechSynthesis.onvoiceschanged = populateVoices;
+    }
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) {
+        showToast('Speech Synthesis not supported on this browser.', 'rose');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      const selIdx = document.getElementById('voice-select').value;
+      if (voices[selIdx]) utter.voice = voices[selIdx];
+      utter.rate = parseFloat(document.getElementById('voice-rate').value || '1.0');
+      const status = document.getElementById('speech-status');
+      status.textContent = 'Speaking...';
+      status.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300';
+      utter.onend = () => {
+        status.textContent = 'Ready';
+        status.className = 'text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400';
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    function stopSpeech() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const status = document.getElementById('speech-status');
+        status.textContent = 'Stopped';
+        status.className = 'text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400';
+      }
+    }
+
+    function speakIntro() {
+      speakText("Maligayang Pasko at welcome sa MMFF 2026 Interactive Playlist and Games Hub! Piliin ang paborito mong pelikula para marinig ang summary at moral lesson, at mag-enjoy sa music at games.");
+    }
+
+    function speakMovie(idx) {
+      const m = MOVIES[idx];
+      speakText(`${m.title}. Genre: ${m.genre}. Story Summary: ${m.summary}. Moral Lesson: ${m.moral}`);
+    }
+
+    // =========================================================================
+    // 5. RENDER 8 MOVIES DASHBOARD
+    // =========================================================================
+    function toggleFavorite(id) {
+      if (favorites.includes(id)) {
+        favorites = favorites.filter(f => f !== id);
+        showToast('Removed from favorites', 'amber');
+      } else {
+        favorites.push(id);
+        playSfx('chime');
+        showToast('Added to favorites ⭐', 'emerald');
+      }
+      localStorage.setItem('mmff2026_favs', JSON.stringify(favorites));
+      document.getElementById('fav-count').textContent = favorites.length;
+      renderMovies();
+    }
+
+    function filterFavoritesToggle() {
+      showOnlyFavorites = !showOnlyFavorites;
+      const btn = document.getElementById('fav-filter-btn');
+      btn.classList.toggle('ring-2', showOnlyFavorites);
+      btn.classList.toggle('ring-amber-400', showOnlyFavorites);
+      renderMovies();
+    }
+
+    function renderMovies() {
+      const grid = document.getElementById('movies-grid');
+      const list = showOnlyFavorites ? MOVIES.filter(m => favorites.includes(m.id)) : MOVIES;
+      if (!list.length) {
+        grid.innerHTML = `<div class="col-span-full glass-card rounded-3xl p-8 text-center text-slate-400 text-sm">Wala ka pang paboritong movie. I-click ang ⭐ button sa kahit anong pelikula!</div>`;
+        return;
+      }
+      grid.innerHTML = list.map((m) => {
+        const realIdx = MOVIES.findIndex(x => x.id === m.id);
+        const isFav = favorites.includes(m.id);
+        return `
+          <article class="glass-card rounded-3xl p-5 flex flex-col justify-between gap-4">
+            <div class="space-y-3">
+              <!-- Poster Header -->
+              <div class="rounded-2xl p-4 bg-gradient-to-br ${m.gradient} border border-white/10 flex items-start justify-between gap-3">
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${m.badgeColor}">${m.genre}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/40 text-emerald-300 border border-emerald-400/30">Showing Dec 25, 2026</span>
+                  </div>
+                  <h3 class="text-lg sm:text-xl font-black text-white leading-snug">${m.emoji} ${m.title}</h3>
+                </div>
+                <button onclick="toggleFavorite(${m.id})" class="p-2 rounded-xl bg-black/35 hover:bg-black/55 border border-white/10 text-lg transition" title="Favorite">
+                  ${isFav ? '⭐' : '☆'}
+                </button>
+              </div>
+
+              <!-- Story Summary -->
+              <div class="space-y-1">
+                <h4 class="text-[11px] uppercase tracking-wider font-extrabold text-cyan-300">Story Summary</h4>
+                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${m.summary}</p>
+              </div>
+
+              <!-- Moral Lesson Callout -->
+              <div class="rounded-2xl p-3 bg-emerald-500/10 border border-emerald-400/30 space-y-1">
+                <div class="text-[11px] uppercase tracking-wider font-extrabold text-emerald-300">💡 Moral Lesson</div>
+                <p class="text-xs sm:text-sm text-emerald-100 font-medium leading-relaxed">${m.moral}</p>
+              </div>
+
+              <!-- 3-Track Playlist -->
+              <div class="space-y-1.5">
+                <div class="text-[11px] uppercase tracking-wider font-extrabold text-purple-300">🎵 Interactive Synth Playlist (3 Tracks)</div>
+                <div class="grid grid-cols-1 gap-1.5">
+                  ${m.tracks.map((tr, tIdx) => `
+                    <button onclick="playMovieTrack(${realIdx}, ${tIdx})" class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700/60 hover:border-cyan-400/40 text-left transition">
+                      <span class="text-xs font-semibold text-slate-200">▶ ${tIdx + 1}. ${tr}</span>
+                      <span class="text-[10px] text-cyan-300 font-bold">Play Synth</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-800/80">
+              <button onclick="speakMovie(${realIdx})" class="flex-1 btn-neon py-2 px-3 rounded-xl text-xs">🗣️ Read Aloud (Voice)</button>
+              <button onclick="playSfx('${m.sfxType}')" class="py-2 px-3.5 rounded-xl text-xs font-bold bg-purple-500/20 text-purple-200 border border-purple-400/30 hover:bg-purple-500/30 transition">🔊 SFX Preview</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. DUAL WEBSITE MODE SWITCHER (WITH vs WITHOUT DR. DOOM)
+    // =========================================================================
+    function switchWebsiteMode(mode) {
+      currentMode = mode;
+      const withBtn = document.getElementById('mode-with-doom');
+      const withoutBtn = document.getElementById('mode-without-doom');
+      const withZone = document.getElementById('games-with-doom');
+      const withoutZone = document.getElementById('games-without-doom');
+      const badge = document.getElementById('mode-badge-text');
+      const hint = document.getElementById('hero-game-hint');
+      const doomSfxBtn = document.getElementById('doom-sfx-pad-btn');
+
+      if (mode === 'with-doom') {
+        withBtn.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-1.5 bg-gradient-to-r from-emerald-500 to-green-400 text-slate-950 shadow-lg shadow-emerald-500/30';
+        withoutBtn.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-1.5 text-slate-300 hover:bg-slate-800';
+        withZone.classList.remove('hidden');
+        withoutZone.classList.add('hidden');
+        badge.textContent = '1st Website: WITH Dr. Doom Games';
+        hint.textContent = 'Dr. Doom Boss Battle & Quiz';
+        doomSfxBtn.innerHTML = '⚡ Laser';
+        showToast('Switched to 1st Website: WITH Dr. Doom 🛡️', 'emerald');
+      } else {
+        withoutBtn.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-1.5 bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-400 text-slate-950 shadow-lg shadow-cyan-500/30';
+        withBtn.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-1.5 text-slate-300 hover:bg-slate-800';
+        withZone.classList.add('hidden');
+        withoutZone.classList.remove('hidden');
+        badge.textContent = '2nd Website: Pure MMFF (Classic)';
+        hint.textContent = 'Moral Lesson Match & Sound Trivia';
+        doomSfxBtn.innerHTML = '✨ Sparkle';
+        initMoralMatch();
+        showToast('Switched to 2nd Website: Pure MMFF (No Doom) ✨', 'cyan');
+      }
+      playSfx('chime');
+    }
+
+    // =========================================================================
+    // 7. 1st WEBSITE GAMES: DR. DOOM BOSS BATTLE & QUIZ
+    // =========================================================================
+    let doomTimerInt = null;
+    let doomSpawnInt = null;
+    let doomActive = false;
+    let doomHP = 100;
+    let playerHP = 100;
+    let doomScore = 0;
+    let doomTime = 30;
+    let currentDoomWord = '';
+
+    function startDoomBattle() {
+      doomActive = true;
+      doomHP = 100;
+      playerHP = 100;
+      doomScore = 0;
+      doomTime = 30;
+      updateDoomUI();
+      document.getElementById('doom-arena-overlay').classList.add('hidden');
+      const input = document.getElementById('doom-type-input');
+      input.disabled = false;
+      input.value = '';
+      input.focus();
+
+      pickNextDoomWord();
+      spawnDrone();
+      playSfx('drum');
+
+      clearInterval(doomTimerInt);
+      doomTimerInt = setInterval(() => {
+        doomTime--;
+        document.getElementById('doom-timer').textContent = doomTime;
+        if (doomTime <= 0 || doomHP <= 0 || playerHP <= 0) {
+          endDoomBattle(doomHP <= 0);
+        }
+      }, 1000);
+
+      clearInterval(doomSpawnInt);
+      doomSpawnInt = setInterval(() => {
+        if (doomActive) spawnDrone();
+      }, 1600);
+    }
+
+    function pickNextDoomWord() {
+      const m = MOVIES[Math.floor(Math.random() * MOVIES.length)];
+      currentDoomWord = m.keyword;
+      document.getElementById('doom-target-word').textContent = currentDoomWord;
+    }
+
+    function checkDoomTyping() {
+      if (!doomActive) return;
+      const input = document.getElementById('doom-type-input');
+      if (input.value.trim().toUpperCase() === currentDoomWord) {
+        input.value = '';
+        hitDoom(18);
+        playSfx('laser');
+        pickNextDoomWord();
+      }
+    }
+
+    function spawnDrone() {
+      const arena = document.getElementById('doom-arena');
+      const drone = document.createElement('button');
+      drone.className = 'absolute px-2.5 py-1.5 rounded-full bg-emerald-500/30 border border-emerald-300 text-sm shadow-lg hover:scale-110 transition-transform';
+      drone.textContent = '🤖';
+      drone.style.left = (10 + Math.random() * 75) + '%';
+      drone.style.top = (12 + Math.random() * 68) + '%';
+      drone.onclick = () => {
+        if (!doomActive) return;
+        playSfx('boom');
+        hitDoom(10);
+        drone.remove();
+      };
+      arena.appendChild(drone);
+      setTimeout(() => {
+        if (drone.parentNode && doomActive) {
+          drone.remove();
+          playerHP = Math.max(0, playerHP - 10);
+          updateDoomUI();
+        }
+      }, 2400);
+    }
+
+    function hitDoom(dmg) {
+      doomHP = Math.max(0, doomHP - dmg);
+      doomScore += dmg * 10;
+      updateDoomUI();
+    }
+
+    function updateDoomUI() {
+      document.getElementById('doom-hp-bar').style.width = doomHP + '%';
+      document.getElementById('doom-hp-text').textContent = doomHP + '%';
+      document.getElementById('player-hp-bar').style.width = playerHP + '%';
+      document.getElementById('player-hp-text').textContent = playerHP + '%';
+      document.getElementById('doom-score').textContent = doomScore;
+    }
+
+    function endDoomBattle(won) {
+      doomActive = false;
+      clearInterval(doomTimerInt);
+      clearInterval(doomSpawnInt);
+      document.getElementById('doom-type-input').disabled = true;
+      document.querySelectorAll('#doom-arena button').forEach(b => b.remove());
+      const overlay = document.getElementById('doom-arena-overlay');
+      overlay.classList.remove('hidden');
+      overlay.innerHTML = `
+        <p class="text-base font-black ${won ? 'text-emerald-300' : 'text-rose-300'}">${won ? '🎉 VICTORY! Dr. Doom Defeated!' : '💥 Battle Over!'}</p>
+        <p class="text-xs text-slate-300">Final Score: <span class="font-bold text-white">${doomScore}</span></p>
+        <button onclick="startDoomBattle()" class="btn-neon px-5 py-2 rounded-xl text-xs">🔄 Play Again</button>
+      `;
+      if (doomScore > doomHighScore) {
+        doomHighScore = doomScore;
+        localStorage.setItem('mmff2026_doom_high', doomHighScore);
+        document.getElementById('doom-high-score').textContent = doomHighScore;
+      }
+      if (won) {
+        playSfx('fanfare');
+        launchFireworks(8);
+      }
+    }
+
+    // Doom Quiz
+    let doomQuizIdx = 0;
+    let doomQuizScore = 0;
+    let doomQuizOrder = [];
+
+    function startDoomQuiz() {
+      doomQuizOrder = [...MOVIES].sort(() => Math.random() - 0.5);
+      doomQuizIdx = 0;
+      doomQuizScore = 0;
+      document.getElementById('doom-quiz-start-btn').classList.add('hidden');
+      renderDoomQuizQuestion();
+    }
+
+    function renderDoomQuizQuestion() {
+      if (doomQuizIdx >= doomQuizOrder.length) {
+        document.getElementById('doom-quiz-question').textContent = `Quiz Complete! Your Score: ${doomQuizScore} / 8`;
+        document.getElementById('doom-quiz-options').innerHTML = '';
+        const btn = document.getElementById('doom-quiz-start-btn');
+        btn.textContent = '🔄 Play Quiz Again';
+        btn.classList.remove('hidden');
+        if (doomQuizScore > doomQuizBest) {
+          doomQuizBest = doomQuizScore;
+          localStorage.setItem('mmff2026_doom_quiz_best', doomQuizBest);
+          document.getElementById('doom-quiz-best').textContent = doomQuizBest;
+        }
+        if (doomQuizScore >= 6) launchFireworks(6);
+        return;
+      }
+      const target = doomQuizOrder[doomQuizIdx];
+      document.getElementById('doom-quiz-progress').textContent = `Question ${doomQuizIdx + 1} / 8`;
+      document.getElementById('doom-quiz-score').textContent = doomQuizScore;
+      document.getElementById('doom-quiz-question').textContent = `Aling movie ang may moral lesson na: "${target.moral}"`;
+      const choices = [target, ...MOVIES.filter(m => m.id !== target.id).sort(() => Math.random() - 0.5).slice(0, 3)].sort(() => Math.random() - 0.5);
+      document.getElementById('doom-quiz-options').innerHTML = choices.map(c => `
+        <button onclick="answerDoomQuiz(${c.id === target.id})" class="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/30 text-xs font-bold text-left text-slate-200 transition">
+          ${c.emoji} ${c.title}
+        </button>
+      `).join('');
+    }
+
+    function answerDoomQuiz(correct) {
+      if (correct) {
+        doomQuizScore++;
+        playSfx('chime');
+        showToast('Correct! ⚡', 'emerald');
+      } else {
+        playSfx('boom');
+        showToast('Wrong answer!', 'rose');
+      }
+      doomQuizIdx++;
+      setTimeout(renderDoomQuizQuestion, 300);
+    }
+
+    // =========================================================================
+    // 8. 2nd WEBSITE GAMES: MORAL LESSON MATCH & SOUND TRIVIA (NO DOOM)
+    // =========================================================================
+    let selectedCard = null;
+    let matchCount = 0;
+    let matchMoves = 0;
+
+    function initMoralMatch() {
+      selectedCard = null;
+      matchCount = 0;
+      matchMoves = 0;
+      document.getElementById('match-count').textContent = '0';
+      document.getElementById('match-moves').textContent = '0';
+
+      const subset = [...MOVIES].sort(() => Math.random() - 0.5).slice(0, 6);
+      const cards = [];
+      subset.forEach(m => {
+        cards.push({ id: m.id, type: 'movie', label: `${m.emoji} ${m.title}` });
+        cards.push({ id: m.id, type: 'moral', label: `💡 ${m.moral.slice(0, 58)}...` });
+      });
+      cards.sort(() => Math.random() - 0.5);
+
+      const grid = document.getElementById('match-grid');
+      grid.innerHTML = cards.map((c, i) => `
+        <button data-id="${c.id}" data-type="${c.type}" onclick="selectMatchCard(this)" class="match-card p-2.5 rounded-xl bg-slate-900/90 border border-slate-700 hover:border-cyan-400 text-[11px] font-semibold text-left text-slate-200 transition min-h-[76px]">
+          ${c.label}
+        </button>
+      `).join('');
+    }
+
+    function selectMatchCard(btn) {
+      if (btn.classList.contains('matched') || btn === selectedCard) return;
+      btn.classList.add('ring-2', 'ring-cyan-400', 'bg-cyan-500/20');
+
+      if (!selectedCard) {
+        selectedCard = btn;
+        return;
+      }
+
+      matchMoves++;
+      document.getElementById('match-moves').textContent = matchMoves;
+
+      if (selectedCard.dataset.id === btn.dataset.id && selectedCard.dataset.type !== btn.dataset.type) {
+        selectedCard.classList.add('matched', 'opacity-40', 'border-emerald-400');
+        btn.classList.add('matched', 'opacity-40', 'border-emerald-400');
+        selectedCard.classList.remove('ring-2', 'ring-cyan-400');
+        btn.classList.remove('ring-2', 'ring-cyan-400');
+        matchCount++;
+        document.getElementById('match-count').textContent = matchCount;
+        playSfx('chime');
+        if (matchCount === 6) {
+          playSfx('fanfare');
+          launchFireworks(8);
+          showToast(`Awesome! All matched in ${matchMoves} moves! 🎉`, 'emerald');
+          if (matchBestMoves === '--' || matchMoves < Number(matchBestMoves)) {
+            matchBestMoves = matchMoves;
+            localStorage.setItem('mmff2026_match_best', matchBestMoves);
+            document.getElementById('match-best-moves').textContent = matchBestMoves;
+          }
+        }
+      } else {
+        const prev = selectedCard;
+        playSfx('drum');
+        setTimeout(() => {
+          prev.classList.remove('ring-2', 'ring-cyan-400', 'bg-cyan-500/20');
+          btn.classList.remove('ring-2', 'ring-cyan-400', 'bg-cyan-500/20');
+        }, 420);
+      }
+      selectedCard = null;
+    }
+
+    // Classic Sound Trivia
+    let triviaOrder = [];
+    let triviaIdx = 0;
+    let triviaScore = 0;
+
+    function startClassicTrivia() {
+      triviaOrder = [...MOVIES].sort(() => Math.random() - 0.5);
+      triviaIdx = 0;
+      triviaScore = 0;
+      document.getElementById('classic-trivia-start-btn').classList.add('hidden');
+      document.getElementById('classic-play-cue-btn').classList.remove('hidden');
+      renderTriviaRound();
+    }
+
+    function playCurrentTriviaCue() {
+      if (triviaIdx >= triviaOrder.length) return;
+      const m = triviaOrder[triviaIdx];
+      m.notes.forEach((n, i) => setTimeout(() => playTone(n, 0.2, 'triangle', 0.2), i * 160));
+    }
+
+    function renderTriviaRound() {
+      if (triviaIdx >= triviaOrder.length) {
+        document.getElementById('classic-trivia-clue').textContent = `Trivia Complete! Final Score: ${triviaScore} / 8`;
+        document.getElementById('classic-trivia-options').innerHTML = '';
+        document.getElementById('classic-play-cue-btn').classList.add('hidden');
+        const btn = document.getElementById('classic-trivia-start-btn');
+        btn.textContent = '🔄 Play Trivia Again';
+        btn.classList.remove('hidden');
+        if (triviaScore > classicTriviaBest) {
+          classicTriviaBest = triviaScore;
+          localStorage.setItem('mmff2026_classic_trivia_best', classicTriviaBest);
+          document.getElementById('classic-trivia-best').textContent = classicTriviaBest;
+        }
+        if (triviaScore >= 5) launchFireworks(8);
+        return;
+      }
+      const target = triviaOrder[triviaIdx];
+      document.getElementById('classic-trivia-progress').textContent = `Round ${triviaIdx + 1} / 8`;
+      document.getElementById('classic-trivia-score').textContent = triviaScore;
+      document.getElementById('classic-trivia-clue').textContent = `Clue (${target.genre}): "${target.summary.slice(0, 95)}..."`;
+      playCurrentTriviaCue();
+      const choices = [target, ...MOVIES.filter(m => m.id !== target.id).sort(() => Math.random() - 0.5).slice(0, 3)].sort(() => Math.random() - 0.5);
+      document.getElementById('classic-trivia-options').innerHTML = choices.map(c => `
+        <button onclick="answerClassicTrivia(${c.id === target.id})" class="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-cyan-500/30 text-xs font-bold text-left text-slate-200 transition">
+          ${c.emoji} ${c.title}
+        </button>
+      `).join('');
+    }
+
+    function answerClassicTrivia(correct) {
+      if (correct) {
+        triviaScore++;
+        playSfx('applause');
+        showToast('Tama! 🎆', 'cyan');
+      } else {
+        playSfx('drum');
+        showToast('Subukan ulit sa next round!', 'amber');
+      }
+      triviaIdx++;
+      setTimeout(renderTriviaRound, 350);
+    }
+
+    // =========================================================================
+    // 9. LUSIS SPARKLER CURSOR TRAILS & FIREWORKS CANVAS
+    // =========================================================================
+    const canvas = document.getElementById('fx-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    window.addEventListener('mousemove', (e) => {
+      for (let i = 0; i < 2; i++) {
+        particles.push({
+          x: e.clientX,
+          y: e.clientY,
+          vx: (Math.random() - 0.5) * 2.4,
+          vy: (Math.random() - 0.5) * 2.4,
+          life: 1,
+          size: 2 + Math.random() * 2,
+          color: ['#00f5a0', '#00d9f5', '#facc15', '#ec4899'][Math.floor(Math.random() * 4)]
+        });
+      }
+    });
+
+    function launchFireworks(bursts = 5) {
+      playSfx('boom');
+      for (let b = 0; b < bursts; b++) {
+        setTimeout(() => {
+          const cx = window.innerWidth * (0.15 + Math.random() * 0.7);
+          const cy = window.innerHeight * (0.15 + Math.random() * 0.45);
+          const color = ['#00f5a0', '#00d9f5', '#a855f7', '#ec4899', '#facc15'][Math.floor(Math.random() * 5)];
+          for (let i = 0; i < 26; i++) {
+            const angle = (Math.PI * 2 * i) / 26;
+            const speed = 2 + Math.random() * 4;
+            particles.push({
+              x: cx,
+              y: cy,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              life: 1,
+              size: 2.5 + Math.random() * 2.5,
+              color
+            });
+          }
+        }, b * 180);
+      }
+    }
+
+    function animateFX() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.04;
+        p.life -= 0.024;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(animateFX);
+    }
+
+    // =========================================================================
+    // 10. INIT ON WINDOW LOAD
+    // =========================================================================
+    window.onload = () => {
+      document.getElementById('fav-count').textContent = favorites.length;
+      document.getElementById('history-count').textContent = playlistHistory.length;
+      document.getElementById('doom-high-score').textContent = doomHighScore;
+      document.getElementById('doom-quiz-best').textContent = doomQuizBest;
+      document.getElementById('classic-trivia-best').textContent = classicTriviaBest;
+      document.getElementById('match-best-moves').textContent = matchBestMoves;
+
+      renderMovies();
+      switchWebsiteMode('with-doom');
+      animateFX();
+    };
+  </script>
+</body>
+</html>
